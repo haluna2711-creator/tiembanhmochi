@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { APPLICATION_STATUS, RECRUIT_ROLES, type RecruitRole } from "@/lib/recruit";
+import { APPLICATION_STATUS, LANG_QUESTION, RECRUIT_ROLES, type RecruitRole } from "@/lib/recruit";
 import { timeAgo } from "@/lib/utils";
 import { uploadToStorage } from "./ReleaseEditor";
 import { AdminPage, Button, Spinner, inputCls } from "./ui";
@@ -11,6 +11,8 @@ interface RoleRow {
   role: RecruitRole;
   is_open: boolean;
   test_url: string | null;
+  test_url_en?: string | null;
+  test_url_jp?: string | null;
 }
 interface Application {
   id: string;
@@ -25,29 +27,34 @@ interface Application {
 }
 
 const errorText = (m: string) =>
+  /test_url_(en|jp)/.test(m) ? "Hãy chạy file supabase/add-recruit-lang.sql trong Supabase → SQL Editor." :
   /recruit_roles|applications|schema cache/i.test(m) ? "Chưa có bảng tuyển dụng. Hãy chạy file supabase/add-recruit.sql trong Supabase → SQL Editor." : m;
 
 function RoleSettings({ sb, row, onSaved }: { sb: SupabaseClient; row: RoleRow; onSaved: () => void }) {
-  const [url, setUrl] = useState(row.test_url ?? "");
+  // Thợ làm nhân có 2 bài test (Eng, Jap), vị trí khác có 1
+  const fields: [keyof RoleRow & `test_url${string}`, string][] =
+    row.role === "dich" ? [["test_url_en", "tiếng Anh"], ["test_url_jp", "tiếng Nhật"]] : [["test_url", ""]];
+  const [urls, setUrls] = useState<Record<string, string>>(() => Object.fromEntries(fields.map(([k]) => [k, row[k] ?? ""])));
+  const setUrl = (k: string, v: string) => setUrls((u) => ({ ...u, [k]: v }));
   const [open, setOpen] = useState(row.is_open);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (url.trim() && !/^https:\/\/\S+$/.test(url.trim())) return setMsg("Link phải bắt đầu bằng https://");
+    if (Object.values(urls).some((u) => u.trim() && !/^https:\/\/\S+$/.test(u.trim()))) return setMsg("Link phải bắt đầu bằng https://");
     setBusy(true);
-    const { error } = await sb.from("recruit_roles").update({ test_url: url.trim() || null, is_open: open }).eq("role", row.role);
+    const { error } = await sb.from("recruit_roles").update({ ...Object.fromEntries(Object.entries(urls).map(([k, u]) => [k, u.trim() || null])), is_open: open }).eq("role", row.role);
     setBusy(false);
     setMsg(error ? errorText(error.message) : "Đã lưu ✓");
     if (!error) onSaved();
   };
 
-  const upload = async (file?: File) => {
+  const upload = async (key: string, file?: File) => {
     if (!file) return;
     setBusy(true);
     try {
-      setUrl(await uploadToStorage(sb, file, "tests"));
+      setUrl(key, await uploadToStorage(sb, file, "tests"));
       setMsg("Đã tải file lên. Bấm “Lưu” để áp dụng.");
     } catch (e) {
       setMsg(`Tải file lỗi: ${(e as Error).message}`);
@@ -64,13 +71,18 @@ function RoleSettings({ sb, row, onSaved }: { sb: SupabaseClient; row: RoleRow; 
           Đang tuyển
         </label>
       </div>
-      <input className={inputCls} aria-label={`Link bài test ${RECRUIT_ROLES[row.role].label}`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Link bài test (Google Drive…)" />
+      {fields.map(([k, lang]) => (
+        <div key={k} className="space-y-2">
+          {lang && <p className="text-sm font-bold">Bài test {lang}</p>}
+          <input className={inputCls} aria-label={`Link bài test ${RECRUIT_ROLES[row.role].label} ${lang}`} value={urls[k]} onChange={(e) => setUrl(k, e.target.value)} placeholder="Link bài test (Google Drive…)" />
+          <label className="press inline-block cursor-pointer rounded-full bg-surface-2 px-4 py-2.5 text-sm font-extrabold ring-1 ring-line">
+            Tải file test {lang} lên
+            <input type="file" className="hidden" onChange={(e) => upload(k, e.target.files?.[0])} />
+          </label>
+        </div>
+      ))}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" className="h-10 px-4" disabled={busy}>{busy && <Spinner />} Lưu</Button>
-        <label className="press cursor-pointer rounded-full bg-surface-2 px-4 py-2.5 text-sm font-extrabold ring-1 ring-line">
-          Tải file test lên
-          <input type="file" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
-        </label>
         {msg && <span role="status" className="text-sm font-semibold text-muted">{msg}</span>}
       </div>
     </form>
@@ -135,7 +147,8 @@ export function RecruitManager({ sb }: { sb: SupabaseClient }) {
               <li key={x.id} className="rounded-3xl bg-surface p-4 ring-1 ring-line">
                 <p className="font-extrabold break-words">{x.name}</p>
                 <p className="text-sm text-muted">
-                  {RECRUIT_ROLES[x.role]?.label ?? x.role} · gửi {timeAgo(x.created_at)}
+                  {RECRUIT_ROLES[x.role]?.label ?? x.role}
+                  {Array.isArray(x.answers) && x.answers.filter((a) => a?.q === LANG_QUESTION).map((a) => ` (${a.a})`)} · gửi {timeAgo(x.created_at)}
                   {x.test_due && ` · hẹn nộp test ${x.test_due.split("-").reverse().join("/")}`}
                 </p>
                 <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold text-sakura-deep">
