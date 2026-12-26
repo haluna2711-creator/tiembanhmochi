@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getBrowserSupabase } from "@/lib/supabase";
-import { COMMON_QUESTIONS, RECRUIT_ROLES, cleanFacebook, type RecruitRole } from "@/lib/recruit";
+import { COMMON_QUESTIONS, LANGS, LANG_QUESTION, RECRUIT_ROLES, cleanFacebook, type RecruitRole } from "@/lib/recruit";
 import { Button, Field, Spinner, inputCls } from "@/app/admin/ui";
 
 /** Nhớ đơn đã gửi trên máy này, để ứng viên quay lại vẫn lấy được bài test. */
@@ -19,6 +19,8 @@ const ERRORS: Record<string, string> = {
 };
 const errorText = (m: string) => Object.entries(ERRORS).find(([k]) => m.includes(k))?.[1] ?? "Chưa gửi được, bạn thử lại sau nhé.";
 
+type Test = { due: string; url: string | null; lang?: keyof typeof LANGS | null };
+
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString("en-CA");
 
 export function RecruitForm() {
@@ -29,7 +31,7 @@ export function RecruitForm() {
   const [appId, setAppId] = useState("");
   const [ready, setReady] = useState(false);
   const [due, setDue] = useState("");
-  const [test, setTest] = useState<{ due: string; url: string | null } | null>(null);
+  const [test, setTest] = useState<Test | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -47,8 +49,8 @@ export function RecruitForm() {
   // Đã chọn ngày từ trước thì hiện lại luôn (gửi ngày trống: database chỉ trả kết quả khi đơn đã có hạn)
   useEffect(() => {
     if (!sb || !appId) return;
-    sb.rpc("get_recruit_test", { p_id: appId, p_due: null }).then(({ data }) => {
-      if (data) setTest(data as { due: string; url: string | null });
+    sb.rpc("get_recruit_test_lang", { p_id: appId, p_due: null }).then(({ data }) => {
+      if (data) setTest(data as Test);
     });
   }, [sb, appId]);
 
@@ -75,7 +77,10 @@ export function RecruitForm() {
       p_name: text("name"),
       p_facebook: facebook,
       p_email: text("email"),
-      p_answers: questions.map((q, i) => ({ q, a: text(`q${i}`) })),
+      p_answers: [
+        ...(role === "dich" ? [{ q: LANG_QUESTION, a: text("lang") }] : []),
+        ...questions.map((q, i) => ({ q, a: text(`q${i}`) })),
+      ],
     });
     setBusy(false);
     if (error) return setError(errorText(error.message));
@@ -88,10 +93,10 @@ export function RecruitForm() {
     if (!sb) return;
     setBusy(true);
     setError("");
-    const { data, error } = await sb.rpc("get_recruit_test", { p_id: appId, p_due: due || null });
+    const { data, error } = await sb.rpc("get_recruit_test_lang", { p_id: appId, p_due: due || null });
     setBusy(false);
     if (error) return setError(errorText(error.message));
-    setTest(data as { due: string; url: string | null });
+    setTest(data as Test);
   };
 
   const restart = () => {
@@ -115,7 +120,7 @@ export function RecruitForm() {
               {test.url && /^https:\/\//.test(test.url) ? (
                 <>
                   <a href={test.url} target="_blank" rel="noreferrer" download className="press inline-flex h-11 items-center rounded-full bg-sakura-deep px-5 text-sm font-extrabold text-white">
-                    Tải bài test
+                    Tải bài test{test.lang ? ` ${LANGS[test.lang]}` : ""}
                   </a>
                   <p className="text-sm text-muted">Làm xong, bạn gửi bài cho chủ sốp qua Facebook hoặc email khi được liên hệ.</p>
                 </>
@@ -201,6 +206,17 @@ export function RecruitForm() {
                 <Field label="Email *">
                   <input className={inputCls} name="email" type="email" required maxLength={200} autoComplete="email" />
                 </Field>
+                {role === "dich" && (
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-bold">{LANG_QUESTION} *</span>
+                    <select className={inputCls} name="lang" required defaultValue="">
+                      <option value="" disabled>Chọn ngôn ngữ</option>
+                      {Object.entries(LANGS).map(([k, v]) => (
+                        <option key={k} value={k}>{v}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 {role &&
                   [...RECRUIT_ROLES[role].questions, ...COMMON_QUESTIONS].map((q, i) => (
                     <label key={`${role}-${i}`} className="block">
