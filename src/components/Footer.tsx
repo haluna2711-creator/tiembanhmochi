@@ -19,7 +19,7 @@ export function Footer() {
         </div>
       </div>
       <p className="mx-auto max-w-7xl px-4 text-xs text-muted sm:px-6">
-        © {new Date().getFullYear()} Tiệm bánh Mochi · Sản phẩm phi thương mại của tiệm bánh. Hãy ủng hộ hàng chính hãng khi có điều kiện. Xin cảm ơn.
+        © {new Date().getFullYear()} Tiệm bánh Mochi · Tiệm bánh chỉ chia sẻ sản phẩm phi thương mại. Hãy ủng hộ hàng chính chủ khi có điều kiện. Xin cảm ơn.
       </p>
     </footer>
   );
