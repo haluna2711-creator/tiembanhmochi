@@ -7,7 +7,7 @@ import { STAFF_ROLES } from "@/lib/staff";
 import { slugify } from "@/lib/utils";
 import { Cover } from "@/components/Cover";
 import { IconTrash, IconX } from "@/components/Icons";
-import { Button, Field, Spinner, inputCls } from "./ui";
+import { Button, Field, Spinner, inputCls, AdminPage } from "./ui";
 import { TorrentManager } from "./TorrentManager";
 
 const SEASONS = ["", "Đông", "Xuân", "Hạ", "Thu"];
@@ -53,13 +53,11 @@ export async function uploadToStorage(sb: SupabaseClient, file: File, folder: st
 export function ReleaseEditor({
   sb,
   release,
-  onClose,
   onSaved,
   onDeleted,
 }: {
   sb: SupabaseClient;
   release: Release | null;
-  onClose: () => void;
   onSaved: (r: Release | null) => void;
   onDeleted: () => void;
 }) {
@@ -73,16 +71,6 @@ export function ReleaseEditor({
     setF(toForm(release));
     setSlugTouched(Boolean(release));
   }, [release]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [onClose]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((s) => ({ ...s, [k]: v }));
 
@@ -146,20 +134,9 @@ export function ReleaseEditor({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
-      <button type="button" aria-label="Đóng" onClick={onClose} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-      <div
-        className="relative flex h-full w-full max-w-2xl flex-col bg-bg shadow-2xl md:rounded-l-[2rem]"
-        style={{ animation: "rise .45s var(--ease-mochi) both" }}
-      >
-        <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-          <h2 className="font-display text-lg font-black">{release ? "Sửa phim" : "Thêm phim mới"}</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="press ml-auto grid h-10 w-10 place-items-center rounded-full bg-surface ring-1 ring-line">
-            <IconX />
-          </button>
-        </div>
+    <AdminPage title={release ? "Sửa phim" : "Thêm phim mới"}>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-6">
+        <div className="py-5">
           <form onSubmit={save} className="space-y-5">
             <div className="grid grid-cols-[7rem_1fr] gap-4 sm:grid-cols-[9rem_1fr]">
               <div>
@@ -341,7 +318,6 @@ export function ReleaseEditor({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </AdminPage>
   );
 }

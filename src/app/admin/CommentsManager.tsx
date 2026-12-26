@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { IconX } from "@/components/Icons";
 import { normalize, timeAgo } from "@/lib/utils";
 import { COMMENT_MAX } from "@/lib/comments";
-import { Button, Spinner, inputCls } from "./ui";
+import { Button, Spinner, inputCls, AdminPage } from "./ui";
 
 export interface AdminComment {
   id: string;
@@ -34,24 +33,13 @@ export async function countPending(sb: SupabaseClient): Promise<number> {
   return count ?? 0;
 }
 
-export function CommentsManager({ sb, onClose, onChanged }: { sb: SupabaseClient; onClose: () => void; onChanged: () => void }) {
+export function CommentsManager({ sb, onChanged }: { sb: SupabaseClient; onChanged: () => void }) {
   const [items, setItems] = useState<AdminComment[]>([]);
   const [limit, setLimit] = useState(PAGE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("all");
   const [q, setQ] = useState("");
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [onClose]);
 
   const load = useCallback(async () => {
     const { data, error } = await sb
@@ -105,20 +93,9 @@ export function CommentsManager({ sb, onClose, onChanged }: { sb: SupabaseClient
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
-      <button type="button" aria-label="Đóng" onClick={onClose} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-      <div
-        className="relative flex h-full w-full max-w-2xl flex-col bg-bg shadow-2xl md:rounded-l-[2rem]"
-        style={{ animation: "rise .45s var(--ease-mochi) both" }}
-      >
-        <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-          <h2 className="font-display text-lg font-black">Cảm nhận của khách</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="press ml-auto grid h-10 w-10 place-items-center rounded-full bg-surface ring-1 ring-line">
-            <IconX />
-          </button>
-        </div>
+    <AdminPage title="Cảm nhận của khách">
 
-        <div className="space-y-3 border-b border-line px-5 py-3">
+        <div className="space-y-3 border-b border-line pb-4">
           <div className="no-scrollbar flex gap-2 overflow-x-auto">
             {tabs.map(([k, label]) => (
               <button
@@ -136,7 +113,7 @@ export function CommentsManager({ sb, onClose, onChanged }: { sb: SupabaseClient
           <input className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên, nội dung, phim…" />
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+        <div className="py-5">
           {loading ? (
             <div className="grid place-items-center py-24 text-sakura-deep">
               <Spinner className="h-8 w-8" />
@@ -161,8 +138,7 @@ export function CommentsManager({ sb, onClose, onChanged }: { sb: SupabaseClient
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </AdminPage>
   );
 }
 

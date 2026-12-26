@@ -1,5 +1,7 @@
 "use client";
 
+import { IconChevron } from "@/components/Icons";
+
 export const inputCls =
   "w-full rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink ring-1 ring-line outline-none transition placeholder:text-muted focus:bg-surface focus:ring-2 focus:ring-sakura";
 
@@ -48,5 +50,18 @@ export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
       className={`inline-block animate-spin rounded-full border-2 border-current border-r-transparent ${className}`}
       aria-hidden
     />
+  );
+}
+
+/** Khung trang đầy đủ cho từng mục quản trị. */
+export function AdminPage({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <a href="#" className="inline-flex items-center gap-1 text-sm font-bold text-muted hover:text-ink">
+        <IconChevron dir="left" className="h-4 w-4" /> Kho bánh
+      </a>
+      <h1 className="mt-2 mb-6 font-display text-3xl font-black">{title}</h1>
+      {children}
+    </div>
   );
 }

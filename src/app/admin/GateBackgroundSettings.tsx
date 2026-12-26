@@ -11,8 +11,7 @@ import {
   sanitizeGateBackground,
   type GateBackground,
 } from "@/lib/siteSettings";
-import { IconX } from "@/components/Icons";
-import { Button, Field, Spinner, inputCls } from "./ui";
+import { Button, Field, Spinner, inputCls, AdminPage } from "./ui";
 import { uploadToStorage } from "./ReleaseEditor";
 
 const MAX_SIDE = 2000;
@@ -40,23 +39,13 @@ async function shrink(file: File): Promise<File> {
   return new File([blob], "gate-bg.jpg", { type: "image/jpeg" });
 }
 
-export function GateBackgroundSettings({ sb, onClose }: { sb: SupabaseClient; onClose: () => void }) {
+export function GateBackgroundSettings({ sb }: { sb: SupabaseClient }) {
   const [bg, setBg] = useState<GateBackground>(DEFAULT_GATE_BACKGROUND);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [onClose]);
 
   useEffect(() => {
     let alive = true;
@@ -120,20 +109,9 @@ export function GateBackgroundSettings({ sb, onClose }: { sb: SupabaseClient; on
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
-      <button type="button" aria-label="Đóng" onClick={onClose} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-      <div
-        className="relative flex h-full w-full max-w-xl flex-col bg-bg shadow-2xl md:rounded-l-[2rem]"
-        style={{ animation: "rise .45s var(--ease-mochi) both" }}
-      >
-        <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-          <h2 className="font-display text-lg font-black">Nền trang cổng</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="press ml-auto grid h-10 w-10 place-items-center rounded-full bg-surface ring-1 ring-line">
-            <IconX />
-          </button>
-        </div>
+    <AdminPage title="Nền trang cổng">
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-6">
+        <div className="py-5">
           {loading ? (
             <div className="grid place-items-center py-24 text-sakura-deep">
               <Spinner className="h-8 w-8" />
@@ -210,7 +188,6 @@ export function GateBackgroundSettings({ sb, onClose }: { sb: SupabaseClient; on
             </form>
           )}
         </div>
-      </div>
-    </div>
+    </AdminPage>
   );
 }

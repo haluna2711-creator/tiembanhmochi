@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { IconX } from "@/components/Icons";
 import { timeAgo } from "@/lib/utils";
-import { Button, Spinner, inputCls } from "./ui";
+import { Button, Spinner, inputCls, AdminPage } from "./ui";
 
 interface Member {
   id: string;
@@ -16,7 +15,7 @@ interface Member {
 
 const PAGE = 50;
 
-export function MembersManager({ sb, onClose }: { sb: SupabaseClient; onClose: () => void }) {
+export function MembersManager({ sb }: { sb: SupabaseClient }) {
   const [items, setItems] = useState<Member[]>([]);
   const [limit, setLimit] = useState(PAGE);
   const [q, setQ] = useState("");
@@ -25,17 +24,6 @@ export function MembersManager({ sb, onClose }: { sb: SupabaseClient; onClose: (
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [onClose]);
 
   // Đợi người dùng ngừng gõ rồi mới tìm
   useEffect(() => {
@@ -88,20 +76,9 @@ export function MembersManager({ sb, onClose }: { sb: SupabaseClient; onClose: (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
-      <button type="button" aria-label="Đóng" onClick={onClose} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-      <div
-        className="relative flex h-full w-full max-w-2xl flex-col bg-bg shadow-2xl md:rounded-l-[2rem]"
-        style={{ animation: "rise .45s var(--ease-mochi) both" }}
-      >
-        <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-          <h2 className="font-display text-lg font-black">Thành viên</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="press ml-auto grid h-10 w-10 place-items-center rounded-full bg-surface ring-1 ring-line">
-            <IconX />
-          </button>
-        </div>
+    <AdminPage title="Thành viên">
 
-        <div className="space-y-3 border-b border-line px-5 py-3">
+        <div className="space-y-3 border-b border-line pb-4">
           <input className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên hoặc email…" />
           {notice && (
             <p className={`rounded-2xl px-4 py-2.5 text-sm font-semibold ${notice.ok ? "bg-matcha/20 text-matcha-deep" : "bg-red-500/10 text-red-600 dark:text-red-300"}`}>
@@ -110,7 +87,7 @@ export function MembersManager({ sb, onClose }: { sb: SupabaseClient; onClose: (
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+        <div className="py-5">
           {loading ? (
             <div className="grid place-items-center py-24 text-sakura-deep">
               <Spinner className="h-8 w-8" />
@@ -158,7 +135,6 @@ export function MembersManager({ sb, onClose }: { sb: SupabaseClient; onClose: (
             </>
           )}
         </div>
-      </div>
-    </div>
+    </AdminPage>
   );
 }

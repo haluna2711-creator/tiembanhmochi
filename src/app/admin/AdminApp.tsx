@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { getBrowserSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { Release } from "@/lib/types";
 import { STATUS_LABEL, normalize, timeAgo } from "@/lib/utils";
 import { MochiFace, MochiLogo } from "@/components/MochiLogo";
 import { Cover } from "@/components/Cover";
-import { IconEdit, IconPlus, IconSearch } from "@/components/Icons";
+import { IconEdit, IconMenu, IconPlus, IconSearch, IconX } from "@/components/Icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Button, Field, Spinner, inputCls } from "./ui";
+import { AdminPage, Button, Field, Spinner, inputCls } from "./ui";
 import { ReleaseEditor } from "./ReleaseEditor";
 import { BackgroundSettings } from "./BackgroundSettings";
 import { GateBackgroundSettings } from "./GateBackgroundSettings";
@@ -136,16 +136,27 @@ function Login({ sb }: { sb: SupabaseClient }) {
   );
 }
 
+const MENU = [
+  ["", "Kho bánh"],
+  ["comments", "Bình luận"],
+  ["background", "Nền trang"],
+  ["gate", "Nền cổng"],
+  ["members", "Thành viên"],
+  ["signup", "Đăng ký"],
+] as const;
+
+const readRoute = () => window.location.hash.slice(1);
+
 function Dashboard({ sb, email }: { sb: SupabaseClient; email: string }) {
   const [releases, setReleases] = useState<Release[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
-  const [editing, setEditing] = useState<Release | "new" | null>(null);
-  const [bgOpen, setBgOpen] = useState(false);
-  const [gateOpen, setGateOpen] = useState(false);
-  const [signupOpen, setSignupOpen] = useState(false);
-  const [membersOpen, setMembersOpen] = useState(false);
-  const [cmtOpen, setCmtOpen] = useState(false);
+  // Mục đang mở nằm trên địa chỉ (#comments, #edit-<id>…) nên nút Back và tải lại trang vẫn đúng chỗ
+  const [route, setRoute] = useState(readRoute);
+  const [saved, setSaved] = useState<Release | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState(0);
 
   const refreshPending = useCallback(() => {
@@ -172,51 +183,122 @@ function Dashboard({ sb, email }: { sb: SupabaseClient; email: string }) {
     return nq ? releases.filter((r) => normalize(`${r.title} ${r.title_jp ?? ""} ${r.slug}`).includes(nq)) : releases;
   }, [releases, q]);
 
+  useEffect(() => {
+    const onHash = () => {
+      setRoute(readRoute());
+      setSaved(null);
+      setMenuOpen(false);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [route]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    const trigger = menuBtn.current;
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    closeBtn.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+      trigger?.focus();
+    };
+  }, [menuOpen]);
+
+  /** Đổi địa chỉ mà không thêm vào lịch sử (sau khi tạo / xoá phim). */
+  const replaceRoute = (next: string) => {
+    window.history.replaceState(null, "", next ? `#${next}` : window.location.pathname);
+    setRoute(next);
+  };
+
+  const editId = route.startsWith("edit-") ? route.slice(5) : null;
+  const isEditor = route === "new" || editId !== null;
+  const editing = editId ? (saved?.id === editId ? saved : (releases.find((r) => r.id === editId) ?? null)) : null;
+  const known = isEditor || MENU.some(([k]) => k === route);
+  const current = known ? route : "";
+
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
+          <button
+            ref={menuBtn}
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label={pending > 0 ? `Mở menu, ${pending} bình luận chưa phản hồi` : "Mở menu"}
+            aria-expanded={menuOpen}
+            aria-controls="admin-menu"
+            className="press relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface text-ink ring-1 ring-line hover:bg-surface-2"
+          >
+            <IconMenu />
+            {pending > 0 && <span className="absolute top-0 right-0 h-3 w-3 rounded-full bg-sakura-deep ring-2 ring-bg" />}
+          </button>
           <Link href="/" className="group">
             <MochiLogo />
           </Link>
           <span className="rounded-full bg-matcha/20 px-2.5 py-0.5 text-xs font-extrabold text-matcha-deep">Admin</span>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="hidden text-sm text-muted sm:inline">{email}</span>
-            <ThemeToggle />
-            <Button variant="ghost" className="relative h-10 px-4" onClick={() => setCmtOpen(true)}>
-              Bình luận
-              {pending > 0 && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-sakura-deep px-1.5 text-[0.7rem] font-extrabold text-white">
-                  {pending > 99 ? "99+" : pending}
-                </span>
-              )}
-            </Button>
-            <Button variant="ghost" className="h-10 px-4" onClick={() => setBgOpen(true)}>
-              Nền trang
-            </Button>
-            <Button variant="ghost" className="h-10 px-4" onClick={() => setGateOpen(true)}>
-              Nền cổng
-            </Button>
-            <Button variant="ghost" className="h-10 px-4" onClick={() => setMembersOpen(true)}>
-              Thành viên
-            </Button>
-            <Button variant="ghost" className="h-10 px-4" onClick={() => setSignupOpen(true)}>
-              Đăng ký
-            </Button>
-            <Button variant="ghost" className="h-10 px-4" onClick={() => sb.auth.signOut()}>
-              Thoát
-            </Button>
-          </div>
+          <ThemeToggle className="ml-auto shrink-0" />
         </div>
       </header>
 
+      {/* Menu bên trái: nằm ngoài header để phủ được toàn màn hình */}
+      <div
+        aria-hidden
+        onClick={() => setMenuOpen(false)}
+        className={`fixed inset-0 z-40 bg-black/40 transition-opacity duration-300 motion-reduce:transition-none ${menuOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      />
+      <aside
+        id="admin-menu"
+        aria-label="Menu quản trị"
+        inert={!menuOpen}
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-bg shadow-2xl transition-transform duration-300 motion-reduce:transition-none ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}
+      >
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+          <p className="font-display text-lg font-black">Menu</p>
+          <button ref={closeBtn} type="button" onClick={() => setMenuOpen(false)} aria-label="Đóng menu" className="press grid h-10 w-10 place-items-center rounded-full bg-surface ring-1 ring-line">
+            <IconX />
+          </button>
+        </div>
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+          {MENU.map(([key, label]) => (
+            <a
+              key={key}
+              href={`#${key}`}
+              onClick={() => setMenuOpen(false)}
+              aria-current={current === key ? "page" : undefined}
+              className={`flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-extrabold ${current === key ? "bg-sakura-deep text-white" : "text-ink hover:bg-surface-2"}`}
+            >
+              {label}
+              {key === "comments" && pending > 0 && (
+                <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[0.7rem] ${current === key ? "bg-white text-sakura-deep" : "bg-sakura-deep text-white"}`}>
+                  {pending > 99 ? "99+" : pending}
+                </span>
+              )}
+            </a>
+          ))}
+        </nav>
+        <div className="space-y-3 border-t border-line p-4">
+          <p className="truncate text-sm text-muted">{email}</p>
+          <Button variant="ghost" className="w-full" onClick={() => sb.auth.signOut()}>
+            Thoát
+          </Button>
+        </div>
+      </aside>
+
+      {current === "" && (
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-3xl font-black">Kho bánh</h1>
             <p className="text-sm text-muted">{releases.length} bộ · thay đổi hiển thị trên trang chủ sau tối đa 60 giây</p>
           </div>
-          <Button onClick={() => setEditing("new")}>
+          <Button onClick={() => { window.location.hash = "new"; }}>
             <IconPlus /> Thêm phim
           </Button>
         </div>
@@ -238,7 +320,7 @@ function Dashboard({ sb, email }: { sb: SupabaseClient; email: string }) {
               <li key={r.id}>
                 <button
                   type="button"
-                  onClick={() => setEditing(r)}
+                  onClick={() => { window.location.hash = `edit-${r.id}`; }}
                   className="squish flex w-full items-center gap-4 rounded-3xl bg-surface p-3 text-left ring-1 ring-line hover:ring-sakura"
                 >
                   <span className="relative aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-xl">
@@ -265,38 +347,42 @@ function Dashboard({ sb, email }: { sb: SupabaseClient; email: string }) {
           </div>
         )}
       </div>
-
-      {bgOpen && <BackgroundSettings sb={sb} onClose={() => setBgOpen(false)} />}
-      {gateOpen && <GateBackgroundSettings sb={sb} onClose={() => setGateOpen(false)} />}
-      {signupOpen && <SignupSettings sb={sb} onClose={() => setSignupOpen(false)} />}
-      {membersOpen && <MembersManager sb={sb} onClose={() => setMembersOpen(false)} />}
-
-      {cmtOpen && (
-        <CommentsManager
-          sb={sb}
-          onClose={() => {
-            setCmtOpen(false);
-            refreshPending();
-          }}
-          onChanged={refreshPending}
-        />
       )}
 
-      {editing && (
-        <ReleaseEditor
-          sb={sb}
-          release={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={(r) => {
-            load();
-            if (r) setEditing(r);
-          }}
-          onDeleted={() => {
-            setEditing(null);
-            load();
-          }}
-        />
-      )}
+      {current === "background" && <BackgroundSettings sb={sb} />}
+      {current === "gate" && <GateBackgroundSettings sb={sb} />}
+      {current === "signup" && <SignupSettings sb={sb} />}
+      {current === "members" && <MembersManager sb={sb} />}
+      {current === "comments" && <CommentsManager sb={sb} onChanged={refreshPending} />}
+
+      {isEditor &&
+        (route === "new" || editing ? (
+          <ReleaseEditor
+            sb={sb}
+            release={editing}
+            onSaved={(r) => {
+              load();
+              if (r) {
+                setSaved(r);
+                replaceRoute(`edit-${r.id}`);
+              }
+            }}
+            onDeleted={() => {
+              replaceRoute("");
+              load();
+            }}
+          />
+        ) : (
+          <AdminPage title="Sửa phim">
+            {loading ? (
+              <div className="grid place-items-center py-24 text-sakura-deep">
+                <Spinner className="h-8 w-8" />
+              </div>
+            ) : (
+              <p className="text-sm text-muted">Không tìm thấy phim này, có thể phim đã bị xoá.</p>
+            )}
+          </AdminPage>
+        ))}
     </div>
   );
 }
