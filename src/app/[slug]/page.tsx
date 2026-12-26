@@ -45,7 +45,7 @@ export default async function AnimePage({ params }: { params: Params }) {
     ? (await getReleases({ genre: r.genres[0], limit: 7 })).filter((x) => x.id !== r.id).slice(0, 6)
     : [];
 
-  const torrent = r.torrents?.[0] ?? null;
+  const torrents = r.torrents;
 
   const meta = [
     r.year && `${r.season ? `${r.season} ` : ""}${r.year}`,
@@ -133,15 +133,21 @@ export default async function AnimePage({ params }: { params: Params }) {
                 <ReportButton
                   title={r.title}
                   detail={
-                    torrent
-                      ? [torrent.label, torrent.quality, torrent.sub_type, torrent.size].filter(Boolean).join(" · ")
+                    torrents.length
+                      ? torrents
+                          .map((t) => [t.label, t.quality, t.sub_type, t.size].filter(Boolean).join(" · "))
+                          .join(" | ")
                       : undefined
                   }
                 />
               </div>
-              {torrent ? (
+              {torrents.length ? (
                 <MochiGate key={r.id}>
-                  <DownloadCard torrent={torrent} />
+                  <div className="space-y-3">
+                    {torrents.map((t) => (
+                      <DownloadCard key={t.id} torrent={t} />
+                    ))}
+                  </div>
                   <p className="mt-3 text-xs text-muted">
                     Mẹo: dùng qBittorrent hoặc uTorrent. Nhấn <b>Magnet</b> để mở trực tiếp, hoặc sao chép link.
                   </p>
