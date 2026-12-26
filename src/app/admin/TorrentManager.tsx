@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Release, Torrent } from "@/lib/types";
-import { IconMagnet, IconTrash } from "@/components/Icons";
+import { IconEdit, IconMagnet, IconPlus, IconTrash } from "@/components/Icons";
 import { Button, Field, Spinner, inputCls } from "./ui";
 import { uploadToStorage } from "./ReleaseEditor";
 
@@ -23,7 +23,7 @@ function parseMagnet(magnet: string) {
 type Form = { label: string; quality: string; size: string; sub_type: string; magnet: string; torrent_url: string };
 
 const toForm = (t: Torrent | null, release: Release): Form => ({
-  label: t?.label ?? "Trọn bộ",
+  label: t?.label ?? "",
   quality: t?.quality ?? "1080p",
   size: t?.size ?? "",
   sub_type: t?.sub_type ?? "Softsub",
@@ -31,33 +31,39 @@ const toForm = (t: Torrent | null, release: Release): Form => ({
   torrent_url: t?.torrent_url ?? "",
 });
 
-/** Mỗi phim chỉ có 1 link torrent: form này tạo mới hoặc thay thế link đó. */
+/** Mỗi phim có nhiều link torrent (Season, SP, OVA…), sắp theo sort_order. */
 export function TorrentManager({ sb, release }: { sb: SupabaseClient; release: Release }) {
-  const [current, setCurrent] = useState<Torrent | null>(null);
+  const [items, setItems] = useState<Torrent[]>([]);
+  // null = đang đóng form, "new" = thêm mới, còn lại = id link đang sửa
+  const [editing, setEditing] = useState<string | null>(null);
   const [f, setF] = useState<Form>(() => toForm(null, release));
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const current = items.find((t) => t.id === editing) ?? null;
 
   const load = useCallback(async () => {
-    setLoading(true);
-    const { data } = await sb
+    const { data, error } = await sb
       .from("torrents")
       .select("*")
       .eq("release_id", release.id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const t = (data as Torrent) ?? null;
-    setCurrent(t);
-    setF(toForm(t, release));
+      .order("sort_order")
+      .order("created_at");
+    if (error) setMsg({ ok: false, text: error.message });
+    setItems((data as Torrent[]) ?? []);
     setLoading(false);
-  }, [sb, release]);
+  }, [sb, release.id]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  const open = (t: Torrent | null) => {
+    setEditing(t?.id ?? "new");
+    setF(toForm(t, release));
+    setMsg(null);
+  };
 
   const onMagnet = (m: string) => {
     const p = parseMagnet(m);
@@ -66,37 +72,61 @@ export function TorrentManager({ sb, release }: { sb: SupabaseClient; release: R
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!f.magnet.trim() && !f.torrent_url.trim()) {
-      return setMsg({ ok: false, text: "Cần ít nhất magnet hoặc file .torrent" });
-    }
+    if (!f.label.trim()) return setMsg({ ok: false, text: "Hãy đặt tên cho link" });
+    const magnet = f.magnet.trim() || null;
+    const torrent_url = f.torrent_url.trim() || null;
+    if (!magnet && !torrent_url) return setMsg({ ok: false, text: "Cần ít nhất magnet hoặc file .torrent" });
     setBusy(true);
     setMsg(null);
-    const { error } = await sb.from("torrents").upsert(
-      {
-        release_id: release.id,
-        label: f.label.trim() || "Trọn bộ",
-        episode: null,
-        quality: f.quality || null,
-        size: f.size.trim() || null,
-        sub_type: f.sub_type || null,
-        magnet: f.magnet.trim() || null,
-        torrent_url: f.torrent_url.trim() || null,
-        created_at: new Date().toISOString(),
-      },
-      { onConflict: "release_id" },
-    );
+    const row = {
+      label: f.label.trim(),
+      quality: f.quality || null,
+      size: f.size.trim() || null,
+      sub_type: f.sub_type || null,
+      magnet,
+      torrent_url,
+    };
+    // Chỉ đổi ngày cập nhật khi link thật sự thay đổi (sửa tên thì không)
+    const changed = current && (current.magnet !== magnet || current.torrent_url !== torrent_url);
+    const { error } = current
+      ? await sb
+          .from("torrents")
+          .update(changed ? { ...row, created_at: new Date().toISOString() } : row)
+          .eq("id", current.id)
+      : await sb.from("torrents").insert({
+          ...row,
+          release_id: release.id,
+          sort_order: Math.max(0, ...items.map((t) => t.sort_order)) + 1,
+        });
     setBusy(false);
     if (error) return setMsg({ ok: false, text: error.message });
     setMsg({ ok: true, text: current ? "Đã cập nhật link ✓" : "Đã thêm link ✓" });
+    setEditing(null);
     load();
   };
 
-  const remove = async () => {
-    if (!current || !confirm("Xoá link torrent của phim này?")) return;
+  const remove = async (t: Torrent) => {
+    if (!confirm(`Xoá link “${t.label}”?`)) return;
     setBusy(true);
-    await sb.from("torrents").delete().eq("release_id", release.id);
+    const { error } = await sb.from("torrents").delete().eq("id", t.id);
     setBusy(false);
+    if (error) return setMsg({ ok: false, text: error.message });
+    if (editing === t.id) setEditing(null);
     setMsg({ ok: true, text: "Đã xoá link" });
+    load();
+  };
+
+  const move = async (i: number, step: -1 | 1) => {
+    const next = [...items];
+    [next[i], next[i + step]] = [next[i + step], next[i]];
+    setItems(next);
+    setBusy(true);
+    const results = await Promise.all(
+      next.map((t, n) => sb.from("torrents").update({ sort_order: n + 1 }).eq("id", t.id)),
+    );
+    setBusy(false);
+    const error = results.find((r) => r.error)?.error;
+    setMsg(error ? { ok: false, text: error.message } : null);
     load();
   };
 
@@ -122,18 +152,68 @@ export function TorrentManager({ sb, release }: { sb: SupabaseClient; release: R
         <h3 className="font-display text-lg font-black">Link torrent</h3>
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
-            current ? "bg-matcha/20 text-matcha-deep" : "bg-surface-2 text-muted"
+            items.length ? "bg-matcha/20 text-matcha-deep" : "bg-surface-2 text-muted"
           }`}
         >
-          {current ? "Đã có link" : "Chưa có link"}
+          {items.length ? `${items.length} link` : "Chưa có link"}
         </span>
       </div>
 
+      {msg && (
+        <p
+          className={`mb-3 rounded-2xl px-4 py-3 text-sm font-semibold ${
+            msg.ok ? "bg-matcha/20 text-matcha-deep" : "bg-red-500/10 text-red-600 dark:text-red-300"
+          }`}
+        >
+          {msg.text}
+        </p>
+      )}
+
+      {items.length > 0 && (
+        <ul className="mb-3 divide-y divide-line rounded-3xl bg-surface ring-1 ring-line">
+          {items.map((t, i) => (
+            <li key={t.id} className="flex items-center gap-2 p-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-extrabold">{t.label}</p>
+                <p className="truncate text-xs text-muted">
+                  {[t.quality, t.sub_type, t.size].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+              <Button type="button" variant="ghost" className="!px-3" aria-label="Đưa lên" onClick={() => move(i, -1)} disabled={busy || i === 0}>
+                ↑
+              </Button>
+              <Button type="button" variant="ghost" className="!px-3" aria-label="Đưa xuống" onClick={() => move(i, 1)} disabled={busy || i === items.length - 1}>
+                ↓
+              </Button>
+              <Button type="button" variant="ghost" className="!px-3" aria-label="Sửa" onClick={() => open(t)} disabled={busy || uploading}>
+                <IconEdit />
+              </Button>
+              <Button type="button" variant="danger" className="!px-3" aria-label="Xoá" onClick={() => remove(t)} disabled={busy}>
+                <IconTrash />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {loading ? (
-        <div className="skeleton h-80 rounded-3xl" />
+        <div className="skeleton h-40 rounded-3xl" />
+      ) : editing === null ? (
+        <Button type="button" variant="matcha" onClick={() => open(null)} disabled={busy}>
+          <IconPlus /> Thêm link
+        </Button>
       ) : (
         <form onSubmit={save} className="space-y-3 rounded-3xl bg-surface p-4 ring-1 ring-line">
-          <Field label="Magnet" hint="Mỗi phim chỉ có 1 link. Lưu lại sẽ thay thế link cũ.">
+          <p className="font-display font-black">{current ? `Sửa: ${current.label}` : "Thêm link mới"}</p>
+          <Field label="Tên link">
+            <input
+              className={inputCls}
+              value={f.label}
+              onChange={(e) => setF({ ...f, label: e.target.value })}
+              placeholder="Season 1, SP, OVA, Movie…"
+            />
+          </Field>
+          <Field label="Magnet">
             <input
               className={`${inputCls} font-mono text-xs`}
               value={f.magnet}
@@ -160,15 +240,7 @@ export function TorrentManager({ sb, release }: { sb: SupabaseClient; release: R
               </label>
             </div>
           </Field>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Field label="Nhãn" className="col-span-2">
-              <input
-                className={inputCls}
-                value={f.label}
-                onChange={(e) => setF({ ...f, label: e.target.value })}
-                placeholder="Trọn bộ 01-12"
-              />
-            </Field>
+          <div className="grid grid-cols-2 gap-3">
             <Field label="Chất lượng">
               <select className={inputCls} value={f.quality} onChange={(e) => setF({ ...f, quality: e.target.value })}>
                 {QUALITIES.map((q) => (
@@ -192,25 +264,13 @@ export function TorrentManager({ sb, release }: { sb: SupabaseClient; release: R
             </select>
           </Field>
 
-          {msg && (
-            <p
-              className={`rounded-2xl px-4 py-3 text-sm font-semibold ${
-                msg.ok ? "bg-matcha/20 text-matcha-deep" : "bg-red-500/10 text-red-600 dark:text-red-300"
-              }`}
-            >
-              {msg.text}
-            </p>
-          )}
-
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="matcha" disabled={busy || uploading}>
               {busy && <Spinner />} {current ? "Cập nhật link" : "Lưu link"}
             </Button>
-            {current && (
-              <Button type="button" variant="danger" className="ml-auto" onClick={remove} disabled={busy}>
-                <IconTrash /> Xoá link
-              </Button>
-            )}
+            <Button type="button" variant="ghost" onClick={() => setEditing(null)} disabled={busy || uploading}>
+              Huỷ
+            </Button>
           </div>
         </form>
       )}
