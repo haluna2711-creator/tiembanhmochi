@@ -5,8 +5,9 @@ export const RECRUIT_ROLES: Record<RecruitRole, { label: string; desc: string; q
     label: "Thợ làm nhân",
     desc: "Dịch phụ đề",
     questions: [
-      "Bạn dịch từ ngôn ngữ nào? Trình độ hoặc chứng chỉ của bạn (chưa có cũng không sao)?",
+      "Bạn dịch từ ngôn ngữ (Jap/Eng) nào? Trình độ hoặc chứng chỉ của bạn (chưa có cũng không sao)?",
       "Thể loại phim bạn muốn dịch, và thể loại bạn không nhận?",
+      "Bạn đã từng dùng Aegisub chưa?",
     ],
   },
   timing: {
@@ -14,13 +15,13 @@ export const RECRUIT_ROLES: Record<RecruitRole, { label: string; desc: string; q
     desc: "Căn thời gian phụ đề",
     questions: [
       "Bạn đã từng dùng Aegisub hoặc phần mềm timing nào chưa?",
-      "Bạn làm trên máy gì (Windows, macOS…)? Có tai nghe để canh tiếng không?",
+      "Bạn có khả năng nghe hiểu tiếng Nhật không?",
     ],
   },
 };
 
 export const COMMON_QUESTIONS = [
-  "Bạn đã từng làm sub ở đâu chưa? Nếu có, hãy kể ngắn gọn.",
+  "Bạn đã từng làm sub ở đâu chưa? Nếu có, hãy kể ngắn gọn và đính kèm link sản phẩm.",
   "Mỗi tuần bạn dành được khoảng bao nhiêu thời gian, rảnh vào lúc nào?",
   "Vì sao bạn muốn vào tiệm?",
 ];
