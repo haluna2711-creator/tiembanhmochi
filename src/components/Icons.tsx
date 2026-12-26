@@ -42,6 +42,9 @@ export const IconArrow = ({ className = "h-4 w-4" }: P) => (
 export const IconChevron = ({ className = "h-5 w-5", dir = "right" }: P & { dir?: "left" | "right" }) => (
   <svg {...base} className={className}>{dir === "right" ? <path d="m9 6 6 6-6 6" /> : <path d="m15 6-6 6 6 6" />}</svg>
 );
+export const IconMenu = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+);
 export const IconPlus = ({ className = "h-4 w-4" }: P) => (
   <svg {...base} className={className}><path d="M12 5v14M5 12h14" /></svg>
 );
