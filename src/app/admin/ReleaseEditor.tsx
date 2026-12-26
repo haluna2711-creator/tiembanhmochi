@@ -9,6 +9,7 @@ import { parsePoster } from "@/lib/poster";
 import { PosterAdjust } from "./PosterAdjust";
 import { IconTrash, IconX } from "@/components/Icons";
 import { Button, Field, Spinner, inputCls, AdminPage } from "./ui";
+import { GenreInput } from "./GenreInput";
 import { TorrentManager } from "./TorrentManager";
 
 const SEASONS = ["", "Đông", "Xuân", "Hạ", "Thu"];
@@ -200,9 +201,7 @@ export function ReleaseEditor({
               <textarea className={`${inputCls} min-h-28 resize-y`} value={f.synopsis} onChange={(e) => set("synopsis", e.target.value)} />
             </Field>
 
-            <Field label="Thể loại" hint="Cách nhau bởi dấu phẩy, ví dụ: Lãng mạn, Học đường">
-              <input className={inputCls} value={f.genres} onChange={(e) => set("genres", e.target.value)} />
-            </Field>
+            <GenreInput sb={sb} value={f.genres} onChange={(v) => set("genres", v)} />
 
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Field label="Năm">
