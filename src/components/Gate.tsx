@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { getBrowserSupabase } from "@/lib/supabase";
 import { clearGateCookie, safeNext, setGateCookie } from "@/lib/gate";
@@ -86,7 +85,6 @@ const SIGNUP_ERRORS: Record<string, string> = {
 const SPAM_HINT = "Không thấy thư? Hãy kiểm tra mục Thư rác (Spam) nhé.";
 
 export function Gate({ bgUrl, overlay = 30 }: { bgUrl: string; overlay?: number }) {
-  const router = useRouter();
   const sb = getBrowserSupabase();
 
   const [view, setView] = useState<View | null>(null);
@@ -165,7 +163,9 @@ export function Gate({ bgUrl, overlay = 30 }: { bgUrl: string; overlay?: number 
 
   const enter = () => {
     setGateCookie();
-    router.replace(nextPath.current);
+    // Tải lại hẳn trang (không dùng router): bộ nhớ đệm của Next có thể còn giữ lệnh
+    // "đưa về /gate" từ lúc chưa đăng nhập, khiến nút Vào tiệm bấm không đi đâu.
+    location.replace(nextPath.current);
   };
 
   /* ---------- Hành động ---------- */
@@ -347,7 +347,7 @@ export function Gate({ bgUrl, overlay = 30 }: { bgUrl: string; overlay?: number 
             <div className="mt-6 text-center">
               <p className="font-display text-lg font-extrabold">Chào {username}!</p>
               <p className="mt-1 text-sm text-muted">Bạn đã vào tiệm. Tên này sẽ hiện khi bạn bình luận.</p>
-              <button type="button" className={btn} onClick={() => router.push(nextPath.current)}>
+              <button type="button" className={btn} onClick={enter}>
                 Vào tiệm
               </button>
               <button type="button" className={btnGhost} onClick={logout}>
