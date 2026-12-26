@@ -15,6 +15,7 @@ export function Footer() {
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-muted">
           <Link href="/browse" className="hover:text-sakura-deep">Tủ bánh</Link>
           <Link href="/quy-dinh" className="hover:text-sakura-deep">Quy định</Link>
+          <Link href="/tuyen-dung" className="hover:text-sakura-deep">Tuyển dụng</Link>
           <Link href="/gate" className="hover:text-sakura-deep">Tài khoản</Link>
         </div>
       </div>
