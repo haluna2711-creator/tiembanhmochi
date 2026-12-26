@@ -9,7 +9,7 @@ export function Footer() {
           <MochiFace className="animate-wobble h-14 w-14" />
           <div>
             <p className="font-display text-lg font-extrabold">Tiệm bánh Mochi</p>
-            <p className="text-sm text-muted">Dẻo thơm một hạt, đắng cay muôn phần.</p>
+            <p className="text-sm text-muted">Dẻo thơm một cục, đắng cay muôn phần.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-muted">
@@ -19,7 +19,7 @@ export function Footer() {
         </div>
       </div>
       <p className="mx-auto max-w-7xl px-4 text-xs text-muted sm:px-6">
-        © {new Date().getFullYear()} Tiệm bánh Mochi · Sản phẩm phi lợi nhuận của tiệm bánh. Hãy ủng hộ hàng chính hãng khi có thể. Xin cảm ơn.
+        © {new Date().getFullYear()} Tiệm bánh Mochi · Sản phẩm phi thương mại của tiệm bánh. Hãy ủng hộ hàng chính hãng khi có điều kiện. Xin cảm ơn.
       </p>
     </footer>
   );
