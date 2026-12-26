@@ -165,7 +165,12 @@ export function RecruitForm() {
                   <a href={test.url} target="_blank" rel="noreferrer" download className="press inline-flex h-11 items-center rounded-full bg-sakura-deep px-5 text-sm font-extrabold text-white">
                     Tải bài test{test.lang ? ` ${LANGS[test.lang]}` : ""}
                   </a>
-                  <p className="text-sm text-muted">Làm xong, bạn gửi bài cho chủ sốp qua Facebook hoặc email khi được liên hệ.</p>
+                  <p className="text-sm text-muted">
+                    Làm xong, bạn nộp bài qua{" "}
+                    <a href="https://web.facebook.com/mochifansub2311" target="_blank" rel="noreferrer" className="font-bold text-sakura-deep underline">Facebook Mochi Fansub</a>{" "}
+                    hoặc email{" "}
+                    <a href="mailto:mochifansub1@gmail.com" className="font-bold break-all text-sakura-deep underline">mochifansub1@gmail.com</a>.
+                  </p>
                 </>
               ) : (
                 <p className="text-sm text-muted">Bài test đang được chuẩn bị. Tiệm sẽ gửi cho bạn qua Facebook hoặc email.</p>
