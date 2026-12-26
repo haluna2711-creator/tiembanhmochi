@@ -5,7 +5,7 @@ import { TorrentActions } from "./TorrentActions";
 import { SteamingMochi } from "./SteamingMochi";
 import { IconDownload } from "./Icons";
 
-/** Thẻ tải duy nhất của một bộ phim. */
+/** Thẻ tải của một link torrent. */
 export function DownloadCard({ torrent }: { torrent: Torrent | null }) {
   if (!torrent) {
     return (
