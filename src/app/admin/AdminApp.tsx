@@ -17,6 +17,7 @@ import { GateBackgroundSettings } from "./GateBackgroundSettings";
 import { SignupSettings } from "./SignupSettings";
 import { MembersManager } from "./MembersManager";
 import { TimelineManager } from "./TimelineManager";
+import { RecruitManager } from "./RecruitManager";
 import { CommentsManager, countPending } from "./CommentsManager";
 
 type AdminState = "loading" | "anon" | "not-admin" | "admin";
@@ -140,6 +141,7 @@ function Login({ sb }: { sb: SupabaseClient }) {
 const MENU = [
   ["", "Kho bánh"],
   ["timeline", "Tiến độ"],
+  ["recruit", "Tuyển dụng"],
   ["comments", "Bình luận"],
   ["background", "Nền trang"],
   ["gate", "Nền cổng"],
@@ -352,6 +354,7 @@ function Dashboard({ sb, email }: { sb: SupabaseClient; email: string }) {
       )}
 
       {current === "timeline" && <TimelineManager sb={sb} releases={releases} />}
+      {current === "recruit" && <RecruitManager sb={sb} />}
       {current === "background" && <BackgroundSettings sb={sb} />}
       {current === "gate" && <GateBackgroundSettings sb={sb} />}
       {current === "signup" && <SignupSettings sb={sb} />}
