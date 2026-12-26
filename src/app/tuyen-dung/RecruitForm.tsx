@@ -23,6 +23,17 @@ type Test = { due: string; url: string | null; lang?: keyof typeof LANGS | null 
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString("en-CA");
 
+/** Trả về lời nhắc nếu sai định dạng, "" nếu ổn. */
+function fieldError(name: string, value: string) {
+  const v = value.trim();
+  if (name === "facebook") {
+    if (!v) return "Bạn chưa nhập link Facebook.";
+    return cleanFacebook(v) ? "" : "Link Facebook chưa đúng. Ví dụ: https://facebook.com/ten.cua.ban";
+  }
+  if (!v) return "Bạn chưa nhập email.";
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? "" : "Email chưa đúng. Ví dụ: tenban@gmail.com";
+}
+
 export function RecruitForm() {
   const sb = getBrowserSupabase();
   const [open, setOpen] = useState<RecruitRole[] | null>(null);
@@ -34,6 +45,7 @@ export function RecruitForm() {
   const [test, setTest] = useState<Test | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [errs, setErrs] = useState<Record<string, string>>({});
 
   useEffect(() => {
     try {
@@ -62,13 +74,44 @@ export function RecruitForm() {
     } catch {}
   };
 
+  const check = (el: HTMLInputElement) => setErrs((x) => ({ ...x, [el.name]: fieldError(el.name, el.value) }));
+
+  /** Thuộc tính chung cho ô cần kiểm tra định dạng. */
+  const checked = (name: string) => ({
+    name,
+    "aria-invalid": !!errs[name],
+    "aria-describedby": errs[name] ? `${name}-error` : undefined,
+    className: `${inputCls} ${errs[name] ? "!ring-2 !ring-red-500" : ""}`,
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+      if (e.target.value) check(e.target);
+    },
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (errs[name]) check(e.target);
+    },
+    onInvalid: (e: React.FormEvent<HTMLInputElement>) => {
+      e.preventDefault(); // thay bong bóng của trình duyệt bằng lời nhắc tiếng Việt
+      check(e.currentTarget);
+      e.currentTarget.focus();
+    },
+  });
+
+  const fieldMsg = (name: string) =>
+    errs[name] && (
+      <span id={`${name}-error`} role="alert" className="mb-1.5 block text-sm font-semibold text-red-600 dark:text-red-300">
+        {errs[name]}
+      </span>
+    );
+
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!sb || !role) return;
     const fd = new FormData(e.currentTarget);
     const text = (k: string) => String(fd.get(k) ?? "").trim();
+    const found = { facebook: fieldError("facebook", text("facebook")), email: fieldError("email", text("email")) };
+    setErrs(found);
+    const bad = Object.entries(found).find(([, msg]) => msg)?.[0];
+    if (bad) return (e.currentTarget.elements.namedItem(bad) as HTMLInputElement).focus();
     const facebook = cleanFacebook(text("facebook"));
-    if (!facebook) return setError("Link Facebook chưa đúng. Ví dụ: https://facebook.com/ten.cua.ban");
     const questions = [...RECRUIT_ROLES[role].questions, ...COMMON_QUESTIONS];
     setBusy(true);
     setError("");
@@ -201,10 +244,12 @@ export function RecruitForm() {
                   <input className={inputCls} name="name" required maxLength={80} />
                 </Field>
                 <Field label="Link Facebook *">
-                  <input className={inputCls} name="facebook" required maxLength={290} inputMode="url" placeholder="https://facebook.com/ten.cua.ban" />
+                  {fieldMsg("facebook")}
+                  <input {...checked("facebook")} required maxLength={290} inputMode="url" placeholder="https://facebook.com/ten.cua.ban" />
                 </Field>
                 <Field label="Email *">
-                  <input className={inputCls} name="email" type="email" required maxLength={200} autoComplete="email" />
+                  {fieldMsg("email")}
+                  <input {...checked("email")} type="email" required maxLength={200} autoComplete="email" />
                 </Field>
                 {role === "dich" && (
                   <label className="block">
