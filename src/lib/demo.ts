@@ -135,7 +135,7 @@ const seeds: Seed[] = [
 
 export const demoReleases: Release[] = seeds.map((r, i) => base(r, i));
 
-/** Mỗi bộ phim chỉ có đúng 1 link torrent. */
+/** Dữ liệu demo: mỗi bộ 1 link. */
 export const demoTorrents: Torrent[] = demoReleases
   .filter((r) => r.status !== "upcoming")
   .map((r, ri) => {
@@ -152,6 +152,7 @@ export const demoTorrents: Torrent[] = demoReleases
       sub_type: "Softsub",
       magnet: `magnet:?xt=urn:btih:${hash(r.slug)}&dn=${encodeURIComponent(`[Mochi] ${r.title} - ${label} [1080p]`)}`,
       torrent_url: null,
+      sort_order: 1,
       created_at: r.updated_at,
     };
   });

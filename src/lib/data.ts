@@ -95,9 +95,11 @@ export async function getRelease(slug: string): Promise<ReleaseWithTorrents | nu
   }
   if (error) console.error("getRelease", error.message);
   if (!data) return null;
-  // Mỗi phim 1 link → Supabase trả về object hoặc null thay vì mảng; chuẩn hoá về mảng
+  // Database cũ (1 link/phim) trả về object hoặc null; chuẩn hoá về mảng rồi xếp theo thứ tự
   const raw = (data as { torrents?: Torrent[] | Torrent | null }).torrents;
-  const torrents = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const torrents = (Array.isArray(raw) ? raw : raw ? [raw] : []).sort(
+    (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.created_at.localeCompare(b.created_at),
+  );
   return { ...(data as unknown as Release), torrents };
 }
 

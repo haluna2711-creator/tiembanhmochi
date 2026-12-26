@@ -35,6 +35,7 @@ export interface Torrent {
   sub_type: string | null;
   magnet: string | null;
   torrent_url: string | null;
+  sort_order: number;
   created_at: string;
 }
 
