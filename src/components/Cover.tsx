@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { hueFrom } from "@/lib/utils";
 import { MochiFace } from "./MochiLogo";
+import { parsePoster, widerSizes } from "@/lib/poster";
 
 interface Props {
   src: string | null;
@@ -21,15 +22,18 @@ interface Props {
 /** Ảnh bìa phim; nếu chưa có ảnh sẽ hiện bìa pastel kiểu mochi tự sinh. */
 export function Cover({ src, title, titleJp, sizes, priority, className = "", variant = "poster", showTitle = true, quality = 90, position }: Props) {
   if (src) {
+    const saved = parsePoster(src);
+    // Ảnh đã được admin căn thì theo vị trí đó, chưa căn thì theo `position` (nếu có)
+    const objectPosition = saved.src !== src ? `${saved.x}% ${saved.y}%` : position;
     return (
       <Image
-        src={src}
+        src={saved.src}
         alt={title}
         fill
-        sizes={sizes}
+        sizes={variant === "poster" ? widerSizes(sizes) : sizes}
         quality={quality}
         priority={priority}
-        style={position ? { objectPosition: position } : undefined}
+        style={objectPosition ? { objectPosition } : undefined}
         className={`object-cover ${className}`}
       />
     );
