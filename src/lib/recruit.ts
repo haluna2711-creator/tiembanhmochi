@@ -5,7 +5,7 @@ export const RECRUIT_ROLES: Record<RecruitRole, { label: string; desc: string; q
     label: "Thợ làm nhân",
     desc: "Dịch phụ đề",
     questions: [
-      "Bạn dịch từ ngôn ngữ (Jap/Eng) nào? Trình độ hoặc chứng chỉ của bạn (chưa có cũng không sao)?",
+      "Trình độ hoặc chứng chỉ ngôn ngữ của bạn (chưa có cũng không sao)?",
       "Thể loại phim bạn muốn dịch, và thể loại bạn không nhận?",
       "Bạn đã từng dùng Aegisub chưa?",
     ],
@@ -19,6 +19,10 @@ export const RECRUIT_ROLES: Record<RecruitRole, { label: string; desc: string; q
     ],
   },
 };
+
+/** Câu hỏi chọn ngôn ngữ của thợ làm nhân. Database dựa vào đáp án Eng/Jap để gửi đúng bài test. */
+export const LANG_QUESTION = "Bạn dịch từ ngôn ngữ (Jap/Eng) nào?";
+export const LANGS = { Eng: "Tiếng Anh (Eng)", Jap: "Tiếng Nhật (Jap)" } as const;
 
 export const COMMON_QUESTIONS = [
   "Bạn đã từng làm sub ở đâu chưa? Nếu có, hãy kể ngắn gọn và đính kèm link sản phẩm.",
