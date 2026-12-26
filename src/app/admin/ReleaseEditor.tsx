@@ -5,7 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Release, ReleaseStatus, StaffMember } from "@/lib/types";
 import { STAFF_ROLES } from "@/lib/staff";
 import { slugify } from "@/lib/utils";
-import { Cover } from "@/components/Cover";
+import { parsePoster } from "@/lib/poster";
+import { PosterAdjust } from "./PosterAdjust";
 import { IconTrash, IconX } from "@/components/Icons";
 import { Button, Field, Spinner, inputCls, AdminPage } from "./ui";
 import { TorrentManager } from "./TorrentManager";
@@ -140,14 +141,14 @@ export function ReleaseEditor({
           <form onSubmit={save} className="space-y-5">
             <div className="grid grid-cols-[7rem_1fr] gap-4 sm:grid-cols-[9rem_1fr]">
               <div>
-                <div className="relative aspect-[2/3] overflow-hidden rounded-2xl ring-1 ring-line">
-                  <Cover src={f.cover_url || null} title={f.title || "Poster"} titleJp={f.title_jp} sizes="144px" />
+                <PosterAdjust url={f.cover_url} title={f.title} titleJp={f.title_jp} onChange={(url) => set("cover_url", url)}>
                   {uploading === "cover" && (
                     <div className="absolute inset-0 grid place-items-center bg-black/40 text-white">
                       <Spinner className="h-6 w-6" />
                     </div>
                   )}
-                </div>
+                </PosterAdjust>
+                {f.cover_url && <p className="mt-1.5 text-center text-xs text-muted">Kéo ảnh để căn</p>}
                 <label className="press mt-2 block cursor-pointer rounded-full bg-surface py-2 text-center text-xs font-extrabold ring-1 ring-line hover:bg-surface-2">
                   Tải poster
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => upload("cover", e.target.files?.[0])} />
@@ -182,7 +183,7 @@ export function ReleaseEditor({
             </div>
 
             <Field label="Ảnh poster (URL)" hint="Tỉ lệ 2:3, hoặc bấm “Tải poster”.">
-              <input className={inputCls} value={f.cover_url} onChange={(e) => set("cover_url", e.target.value)} placeholder="https://…" />
+              <input className={inputCls} value={parsePoster(f.cover_url).src} onChange={(e) => set("cover_url", e.target.value)} placeholder="https://…" />
             </Field>
 
             <Field label="Ảnh banner (URL)" hint="Ngang 16:9, hiển thị ở slide nổi bật & đầu trang chi tiết.">
